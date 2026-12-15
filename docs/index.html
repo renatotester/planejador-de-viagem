@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parada Certa: planeje sua viagem de carro</title>
+  <meta name="description" content="Calcule combustível, pedágios e as melhores paradas da sua viagem de carro.">
+  <meta name="theme-color" content="#00573a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2300573a'/><path d='M11 27 15 5M21 27 17 5' stroke='white' stroke-width='2.5'/><path d='M16 9v4m0 4v5' stroke='%23ffc72c' stroke-width='2'/></svg>">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <a class="pular" href="#painel">Ir para o planejamento</a>
+  <header class="topo">
+    <h1>Parada Certa</h1>
+    <p>Quanto custa a viagem e onde parar no caminho.</p>
+  </header>
+
+  <main>
+    <section id="painel" class="painel" aria-label="Planejamento" tabindex="-1">
+      <details id="dados" open>
+        <summary><span id="resumo-dados">Dados da viagem</span></summary>
+        <form id="formulario" novalidate>
+          <div class="campo busca">
+            <label for="origem">Saindo de</label>
+            <input id="origem" type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="lista-origem" aria-autocomplete="list" placeholder="Cidade ou endereço">
+            <ul id="lista-origem" role="listbox" aria-label="Sugestões de origem" hidden></ul>
+            <p class="erro" id="erro-origem"></p>
+          </div>
+          <div class="campo busca">
+            <label for="destino">Indo para</label>
+            <input id="destino" type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="lista-destino" aria-autocomplete="list" placeholder="Cidade ou endereço">
+            <ul id="lista-destino" role="listbox" aria-label="Sugestões de destino" hidden></ul>
+            <p class="erro" id="erro-destino"></p>
+          </div>
+
+          <div class="grade">
+            <div class="campo"><label for="saida">Hora de saída</label><input id="saida" type="time" value="08:00"><p class="erro" id="erro-saida"></p></div>
+            <div class="campo"><label for="consumo">Consumo (km/L)</label><input id="consumo" type="text" inputmode="decimal" value="12"><p class="erro" id="erro-consumo"></p></div>
+            <div class="campo"><label for="tanque">Tanque (litros)</label><input id="tanque" type="text" inputmode="decimal" value="50"><p class="erro" id="erro-tanque"></p></div>
+            <div class="campo"><label for="precoLitro">Combustível (R$/L)</label><input id="precoLitro" type="text" inputmode="decimal" value="6,20"><p class="erro" id="erro-precoLitro"></p></div>
+          </div>
+
+          <details class="mais" id="mais">
+            <summary>Ajustar refeições, tanque e pessoas</summary>
+            <div class="grade">
+              <div class="campo"><label for="nivel">Tanque na saída (%)</label><input id="nivel" type="text" inputmode="decimal" value="100"><p class="erro" id="erro-nivel"></p></div>
+              <div class="campo"><label for="reserva">Reserva (%)</label><input id="reserva" type="text" inputmode="decimal" value="15"><p class="erro" id="erro-reserva"></p></div>
+              <div class="campo"><label for="almoco">Almoço a partir das</label><input id="almoco" type="time" value="12:00"><p class="erro" id="erro-almoco"></p></div>
+              <div class="campo"><label for="jantar">Jantar a partir das</label><input id="jantar" type="time" value="19:00"><p class="erro" id="erro-jantar"></p></div>
+              <div class="campo"><label for="pessoas">Pessoas no carro</label><input id="pessoas" type="text" inputmode="numeric" value="1"><p class="erro" id="erro-pessoas"></p></div>
+              <div class="campo"><label for="precoPedagio">Pedágio sem preço (R$)</label><input id="precoPedagio" type="text" inputmode="decimal" value="10,00"><p class="erro" id="erro-precoPedagio"></p></div>
+            </div>
+          </details>
+          <button type="submit" id="planejar">Planejar viagem</button>
+        </form>
+      </details>
+      <p id="estado" role="status"></p>
+      <div id="resultado" hidden></div>
+    </section>
+    <section id="mapa" aria-label="Mapa da rota"></section>
+  </main>
+
+  <footer>
+    <p>Valores e horários são estimativas. O trânsito ao vivo não entra na conta. Confira os preços antes de viajar.</p>
+    <p>Os endereços digitados são enviados ao <a href="https://photon.komoot.io">Photon</a> e ao <a href="https://project-osrm.org">OSRM</a> para buscar locais e traçar a rota. Dados do mapa: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <a href="https://github.com/renatotester/planejador-de-viagem">Código do projeto</a>.</p>
+  </footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

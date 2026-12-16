@@ -12,17 +12,20 @@ export const REGRAS = {
   diaLongoMin: 8 * 60,       // acima disso, sugere dormir no caminho
 };
 
-export function validar(d) {
+/** @param precoNormal preço médio do litro no país: 6 reais no Brasil, 170 ienes no Japão */
+export function validar(d, precoNormal = null) {
   const erros = {};
   const entre = (campo, min, max, msg) => {
     if (!(Number.isFinite(d[campo]) && d[campo] >= min && d[campo] <= max)) erros[campo] = msg;
   };
-  entre('consumo', 1, 50, 'Informe um consumo entre 1 e 50 km/L.');
+  entre('consumo', 1, 50, 'Informe um consumo entre 1 e 50 km/L (de 2 a 100 L/100 km).');
   entre('tanque', 5, 200, 'Informe um tanque entre 5 e 200 litros.');
   entre('nivel', 0, 100, 'Informe o nível do tanque entre 0% e 100%.');
   entre('reserva', 0, 50, 'Informe uma reserva entre 0% e 50%.');
-  entre('precoLitro', 0.01, 30, 'Informe um preço entre R$ 0,01 e R$ 30,00.');
-  entre('precoPedagio', 0, 200, 'Informe um valor entre R$ 0 e R$ 200.');
+  entre('precoLitro', 0.0001, precoNormal ? precoNormal * 5 : 1e7, Number.isFinite(d.precoLitro)
+    ? 'Confira o preço: está muito longe do normal neste país.' : 'Informe o preço do litro.');
+  // Em branco: o pedágio sem preço fica fora da conta, e o site avisa.
+  if (d.precoPedagio !== null) entre('precoPedagio', 0, precoNormal ? precoNormal * 40 : 1e7, 'Confira o valor, ou deixe em branco.');
   entre('pessoas', 1, 9, 'Informe de 1 a 9 pessoas.');
   for (const c of ['saida', 'almoco', 'jantar']) entre(c, 0, 1439, 'Informe um horário.');
   return erros;
@@ -35,7 +38,7 @@ export function planejarParadas(perfil, d, regras = REGRAS) {
   let limiteKm = Math.max(0, d.tanque * ((d.nivel - d.reserva) / 100) * d.consumo);
 
   // Refeições de vários dias; a que já passou na hora da saída não conta.
-  let refeicoes = [0, 1, 2, 3, 4, 5]
+  let refeicoes = Array.from({ length: 20 }, (_, dia) => dia)
     .flatMap((dia) => [{ nome: 'Almoço', as: dia * 1440 + d.almoco }, { nome: 'Jantar', as: dia * 1440 + d.jantar }])
     .filter((r) => r.as >= d.saida)
     .sort((a, b) => a.as - b.as);
@@ -113,9 +116,21 @@ function criarAvisos(perfil, d, chegadaFinal, regras) {
 export function calcularCustos(distanciaKm, d, pedagios) {
   const litros = distanciaKm / d.consumo;
   const combustivel = litros * d.precoLitro;
-  const pedagio = pedagios.reduce((s, p) => s + p.preco, 0);
+  const pedagio = pedagios.reduce((s, p) => s + (p.preco ?? 0), 0);
   const total = combustivel + pedagio;
   return { litros, combustivel, pedagio, total, porPessoa: total / d.pessoas };
+}
+
+const KM_L_POR_MPG = 0.425144; // galão dos Estados Unidos
+
+/** Converte entre km/L e a medida escolhida. Em L/100 km, a conta é a mesma nos dois sentidos. */
+export function emKmPorLitro(valor, unidade) {
+  if (unidade === 'l100') return valor > 0 ? 100 / valor : NaN;
+  return unidade === 'mpg' ? valor * KM_L_POR_MPG : valor;
+}
+export function deKmPorLitro(kmL, unidade) {
+  if (unidade === 'l100') return 100 / kmL;
+  return unidade === 'mpg' ? kmL / KM_L_POR_MPG : kmL;
 }
 
 export function formatarHora(min) {

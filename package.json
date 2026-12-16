@@ -8,13 +8,15 @@
     "start": "node scripts/servidor.js",
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test",
-    "pedagios": "node scripts/atualizar-pedagios.js"
+    "dados": "node scripts/atualizar-dados.js"
   },
   "license": "MIT",
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@fontsource/overpass": "^5.3.1",
     "@playwright/test": "^1.65.2",
+    "@rapideditor/country-coder": "^6.0.0",
+    "country-to-currency": "^3.0.2",
     "leaflet": "^1.9.4"
   }
 }

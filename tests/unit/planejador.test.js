@@ -1,8 +1,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { criarPerfil, pontoMaisProximo, rumoGraus, diferencaRumo, kmNoMinuto, pontoNoKm } from '../../docs/js/geo.js';
-import { precoCarro, pedagiosNaRota } from '../../docs/js/pedagios.js';
-import { validar, planejarParadas, calcularCustos, formatarHora, formatarDuracao } from '../../docs/js/planejador.js';
+import { precoCarro, pedagiosNaRota, situacaoDosPedagios, blocosDaRota } from '../../docs/js/pedagios.js';
+import { separarPais, formatarDinheiro, simbolo, listar, paisDoAparelho } from '../../docs/js/paises.js';
+import { cidadesComNome } from '../../docs/js/cidades.js';
+import { lerTrechos } from '../../docs/js/servicos.js';
+import {
+  validar, planejarParadas, calcularCustos, emKmPorLitro, deKmPorLitro, formatarHora, formatarDuracao,
+} from '../../docs/js/planejador.js';
 
 // Estrada reta para o leste, a 100 km/h constantes: fácil de conferir na mão.
 const GRAU_KM = 111.32;
@@ -131,24 +137,134 @@ describe('Pedágios', () => {
     assert.equal(p.preco, 12);
     assert.equal(p.estimado, true);
   });
+  test('sem preço e sem valor informado: não inventa, e o total fica sem ele', () => {
+    const [p] = pedagiosNaRota(rota, [em(50, { preco: null })]);
+    assert.equal(p.preco, null);
+    assert.equal(p.estimado, false);
+    assert.equal(calcularCustos(100, carro(), [p, { preco: 5 }]).pedagio, 5);
+  });
+  test('converte o preço de outra moeda; sem cotação, fica sem preço', () => {
+    const praca = [[0, 50 / GRAU_KM, 'Praça', 10, 270, 'CHF']];
+    assert.equal(pedagiosNaRota(rota, praca, null, (v, m) => (m === 'CHF' ? v * 2 : v))[0].preco, 20);
+    assert.equal(pedagiosNaRota(rota, praca, null, () => null)[0].preco, null);
+  });
+  test('blocos seguem a grade de 5 graus, também no hemisfério sul e oeste', () => {
+    assert.deepEqual(blocosDaRota({ pontos: [[-23.5, -46.6], [-23.4, -44.9], [0.1, -0.1]] }), ['-25_-50', '-25_-45', '0_-5']);
+  });
   test('pedágio gratuito continua gratuito', () => {
     const [p] = pedagiosNaRota(rota, [em(50, { preco: 0 })], 12);
     assert.equal(p.preco, 0);
     assert.equal(p.estimado, false);
   });
 
-  for (const [texto, esperado] of [
-    ['4.20BRL/motorcar;0.00BRL/motorcycle;4.20BRL/hgv/axle', 4.2],
-    ['Mo-Fr 12.30BRL/motorcar;Sa-Su 18.40BRL/motorcar;Mo-Fr 43.30BRL/hgv', 18.4],
-    ['R$ 7,50', 7.5],
+  for (const [texto, esperado, moedaLocal] of [
+    ['4.20BRL/motorcar;0.00BRL/motorcycle;4.20BRL/hgv/axle', [4.2, 'BRL']],
+    ['Mo-Fr 12.30BRL/motorcar;Sa-Su 18.40BRL/motorcar;Mo-Fr 43.30BRL/hgv', [18.4, 'BRL']],
+    ['R$ 7,50', [7.5, 'BRL']],
+    ['$1.25 USD', [1.25, 'USD']],
+    ['2,75€/car', [2.75, 'EUR']],
+    ['$30', [30, 'MXN'], 'MXN'],
+    ['110 RUR', [110, 'RUB']],
+    ['6,000 KHR', [6000, 'KHR']],
+    ['1.80 MYR/motorcar; 0.90 MYR/taxi; 5.40 MYR/hgv', [1.8, 'MYR']],
+    ['14500 COP/Categoría I;18950 COP/Categoría II;42448 COP/Categoría III', [14500, 'COP']],
+    ['27000 VND;41000 VND;58000 VND;108000VND', [27000, 'VND']],
+    ['5 EUR/person', null],
+    ['10 USD/day', null],
+    ['4.85', null],
     ['0.00BRL/motorcycle', null],
     [undefined, null],
   ]) {
-    test(`lê o preço de "${texto}"`, () => assert.equal(precoCarro(texto), esperado));
+    test(`lê o preço de "${texto}"`, () => assert.deepEqual(precoCarro(texto, moedaLocal), esperado));
   }
 });
 
+describe('O que o site diz sobre os pedágios', () => {
+  const trecho = (pais, de, ate, kmPedagio) => ({ pais, de, ate, kmPedagio });
+  test('todos com preço: nada falta', () => {
+    const s = situacaoDosPedagios([{ km: 50, preco: 10 }], [trecho('BR', 0, 100, 80)], ['BR']);
+    assert.equal(s.faltaPreco, false);
+    assert.equal(s.comPreco, 1);
+  });
+  test('trecho com cobrança e sem praça no mapa: avisa o país', () => {
+    const s = situacaoDosPedagios([{ km: 50, preco: 10 }], [trecho('BR', 0, 100, 80), trecho('AR', 100, 200, 60)], ['BR', 'AR']);
+    assert.deepEqual(s.semPreco, ['AR']);
+    assert.equal(s.faltaPreco, true);
+  });
+  test('praça sem preço: avisa o país', () => {
+    assert.deepEqual(situacaoDosPedagios([{ km: 5, preco: null }], [trecho('PT', 0, 100, 80)], ['PT']).semPreco, ['PT']);
+  });
+  test('país com vinheta não aparece como pedágio sem preço', () => {
+    const s = situacaoDosPedagios([], [trecho('AT', 0, 100, 80)], ['AT']);
+    assert.deepEqual([s.vinheta, s.faltaPreco], [['AT'], false]);
+  });
+  test('estrada sem cobrança', () => {
+    const s = situacaoDosPedagios([], [trecho('BR', 0, 100, 0)], ['BR']);
+    assert.deepEqual([s.faltaPreco, s.conferido], [false, true]);
+  });
+  test('serviço reserva: não afirma que não há pedágio', () => {
+    assert.equal(situacaoDosPedagios([], null, ['BR']).conferido, false);
+  });
+  test('soma os km com cobrança em cada país', () => {
+    const c = (geometry_index, admin_index, classes) => ({ geometry_index, admin_index, classes });
+    const perna = {
+      admins: [{ iso_3166_1: 'FR' }, { iso_3166_1: 'IT' }],
+      steps: [{ intersections: [c(0, 0), c(1, 0, ['toll'])] }, { intersections: [c(2, 1, ['toll', 'motorway']), c(3, 1)] }],
+    };
+    assert.deepEqual(lerTrechos(perna, [0, 10, 30, 60, 100]), [trecho('FR', 0, 30, 20), trecho('IT', 30, 100, 30)]);
+  });
+});
+
+describe('Cidades com nome em português', () => {
+  const cidades = JSON.parse(readFileSync('docs/dados/cidades.json', 'utf8')).cidades;
+  for (const [texto, pais] of [
+    ['Berlim', 'DE'], ['Londres', 'GB'], ['Nova York', 'US'], ['nova iorque', 'US'], ['Budapeste', 'HU'], ['Joanesburgo', 'ZA'],
+    ['Cairo', 'EG'], ['Alexandria', 'EG'], ['Tóquio', 'JP'], ['Pequim', 'CN'], ['Moscou', 'RU'], ['Moscovo', 'RU'], ['Belém', 'BR'],
+    ['São Paulo', 'BR'], ['Cidade do Cabo', 'ZA'], ['Atenas', 'GR'], ['Estocolmo', 'SE'],
+  ]) {
+    test(`${texto} fica em ${pais}`, () => assert.equal(cidadesComNome(texto, cidades)[0]?.pais, pais));
+  }
+  test('respeita o país escolhido', () => assert.deepEqual(cidadesComNome('Londres', cidades, 'FR'), []));
+});
+
+describe('Países', () => {
+  for (const [texto, lugar, filtro] of [
+    ['Paris, França', 'Paris', 'FR'], ['paris, franca', 'paris', 'FR'], ['Nova York, EUA', 'Nova York', 'US'],
+    ['Lisboa', 'Lisboa', null], ['Rua Augusta, 100', 'Rua Augusta, 100', null], ['Berlim, Alemanha', 'Berlim', 'DE'],
+  ]) {
+    test(`entende "${texto}"`, () => assert.deepEqual(separarPais(texto), { lugar, filtro }));
+  }
+  test('dinheiro na moeda certa, com os centavos de cada uma', () => {
+    assert.match(formatarDinheiro(10.5, 'EUR'), /€\s10,50/);
+    assert.match(formatarDinheiro(1700, 'JPY'), /1\.700$/);
+    assert.equal(simbolo('BRL'), 'R$');
+  });
+  test('lista em português', () => assert.equal(listar(['França', 'Itália', 'Suíça']), 'França, Itália e Suíça'));
+  test('país do aparelho', () => {
+    const paises = { BR: {}, PT: {} };
+    assert.deepEqual(['pt-PT', 'pt-BR', 'pt', undefined, 'xx-ZZ'].map((i) => paisDoAparelho(i, paises)), ['PT', 'BR', 'BR', 'BR', 'BR']);
+  });
+});
+
+describe('Consumo em outras medidas', () => {
+  test('8 L/100 km são 12,5 km/L, e 30 mpg são 12,75 km/L', () => {
+    assert.equal(emKmPorLitro(8, 'l100'), 12.5);
+    assert.ok(Math.abs(emKmPorLitro(30, 'mpg') - 12.754) < 0.001);
+  });
+  test('ida e volta dá o mesmo valor', () => {
+    for (const u of ['kml', 'l100', 'mpg']) assert.ok(Math.abs(emKmPorLitro(deKmPorLitro(12, u), u) - 12) < 1e-9);
+  });
+  test('consumo zero é recusado em qualquer medida', () => {
+    for (const u of ['kml', 'l100', 'mpg']) assert.ok(validar(carro({ consumo: emKmPorLitro(0, u) })).consumo);
+  });
+});
+
 describe('Validação', () => {
+  test('o limite de preço segue o país', () => {
+    assert.deepEqual(validar(carro({ precoLitro: 171, precoPedagio: null }), 171), {});
+    assert.ok(validar(carro({ precoLitro: 171 }), 6.4).precoLitro);
+    assert.match(validar(carro({ precoLitro: NaN })).precoLitro, /Informe/);
+  });
   test('dados corretos não têm erro', () => assert.deepEqual(validar(carro()), {}));
   for (const [campo, valor] of [
     ['consumo', 0], ['consumo', 51], ['consumo', NaN], ['tanque', -1], ['nivel', 101],

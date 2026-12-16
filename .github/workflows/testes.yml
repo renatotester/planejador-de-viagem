@@ -1,8 +1,10 @@
-name: Testes
+name: Testar e publicar
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '40 6 * * 1' # toda segunda-feira, atualiza pedágios e preços
   workflow_dispatch:
 
 permissions:
@@ -11,7 +13,7 @@ permissions:
 jobs:
   testes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,3 +32,25 @@ jobs:
           name: relatorio-playwright
           path: playwright-report/
           retention-days: 14
+      # Se uma fonte estiver fora do ar, vale a cópia que está no projeto.
+      - name: Atualizar pedágios e preços do mundo
+        if: github.ref == 'refs/heads/main'
+        run: npm run dados
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: docs
+
+  publicar:
+    needs: testes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -20,6 +20,9 @@ main{display:grid;grid-template-columns:minmax(380px,460px) 1fr;align-items:star
 .campo{margin-top:.9rem;position:relative;min-width:0}
 label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.25rem}
 input{width:100%;min-height:46px;padding:.5rem .75rem;font:inherit;color:inherit;background:var(--papel);border:1px solid #7d8a86;border-radius:6px}
+select{font:inherit;color:inherit;background:var(--papel);border:1px solid #7d8a86;border-radius:6px;min-height:46px;min-width:0;padding:0 .3rem}
+.junto{display:flex;gap:.4rem}
+.junto input{flex:1 1 3.5rem;min-width:3.5rem}
 input[aria-invalid=true]{border:2px solid var(--erro)}
 .erro{color:var(--erro);font-size:.9rem}
 .grade{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;align-items:start}
